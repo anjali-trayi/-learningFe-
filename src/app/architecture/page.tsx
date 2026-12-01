@@ -17,7 +17,7 @@ export default function ArchitecturePage() {
           </h1>
           <p className="text-sm text-slate-300 mt-2">
             Next.js + TypeScript + Redux Slice & Service Layer (-learningFe-)
-            connected to Express.js + TypeScript Server (learningBE) + MySQL 8.0.
+            connected to Fastify + TypeScript Server (learningBE) + MySQL 8.0.
           </p>
         </div>
 
@@ -42,13 +42,13 @@ export default function ArchitecturePage() {
               2. Backend Repo (learningBE)
             </p>
             <h2 className="text-base font-bold text-slate-900">
-              Express.js + TypeScript API
+              Fastify + TypeScript API
             </h2>
             <ul className="text-sm text-slate-600 space-y-1.5 list-disc pl-4">
-              <li>GET /api/dashboard (KPI summary)</li>
+              <li>Routes → Controller → Service → DAO + Helper</li>
+              <li>GET /api/dashboard & GET /api/quotas</li>
               <li>GET & POST /api/surveys</li>
-              <li>GET /api/quotas</li>
-              <li>CORS & JSON request handling</li>
+              <li>CORS & high-speed JSON responses</li>
             </ul>
           </div>
 
@@ -57,12 +57,12 @@ export default function ArchitecturePage() {
               3. Database Layer
             </p>
             <h2 className="text-base font-bold text-slate-900">
-              MySQL 8.0 + Sample Fallback
+              MySQL (testanjali)
             </h2>
             <ul className="text-sm text-slate-600 space-y-1.5 list-disc pl-4">
               <li>surveys table</li>
               <li>survey_quotas table</li>
-              <li>Automatic in-memory fallback for demos</li>
+              <li>Auto-created & seeded on startup</li>
             </ul>
           </div>
         </div>

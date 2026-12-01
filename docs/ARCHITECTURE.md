@@ -2,7 +2,7 @@
 
 > **2-Repository Architecture**  
 > - **Frontend (`-learningFe-`)**: Next.js 15 + TypeScript + Tailwind CSS + Redux Toolkit (`surveySlice`) + Service Layer (`surveyService`)  
-> - **Backend (`learningBE`)**: Express.js + TypeScript REST API + MySQL 8.0
+> - **Backend (`learningBE`)**: Fastify + TypeScript (`Routes → Controller → Service → DAO + Helper`) + MySQL (`testanjali`)
 
 ---
 
@@ -11,12 +11,14 @@
 ```mermaid
 flowchart LR
     USER["Market Researcher (Browser)"] --> UI["Next.js Pages (:3000)"]
-    UI -->|dispatch| SLICE["Redux Slice (src/store/surveySlice.ts)"]
-    SLICE -->|calls| SVC["API Service (src/services/surveyService.ts)"]
-    SVC -->|HTTP JSON| API["Express Server (:4000/api)"]
-    API --> ROUTES["surveyRoutes.ts"]
-    ROUTES -->|USE_MYSQL=true| DB[("MySQL 8.0")]
-    ROUTES -->|USE_MYSQL=false| MEM["In-Memory Sample Store"]
+    UI -->|dispatch| SLICE["Redux Slice (surveySlice.ts)"]
+    SLICE -->|calls| SVC["API Service (surveyService.ts)"]
+    SVC -->|HTTP JSON| API["Fastify Server (:4000/api)"]
+    API --> CTRL["Controller (surveyController.ts)"]
+    CTRL --> BSVC["Service (surveyService.ts)"]
+    BSVC --> HELPER["Helper (surveyHelper.ts)"]
+    BSVC --> DAO["DAO (surveyDao.ts)"]
+    DAO -->|SQL| DB[("MySQL (testanjali)")]
 ```
 
 ---
@@ -29,21 +31,23 @@ flowchart LR
 ├── tsconfig.json
 ├── .env.example
 └── src/
-    ├── types/survey.ts              # Plain TypeScript models (Survey, Quota, DashboardData)
-    ├── services/surveyService.ts    # HTTP API calls to learningBE
+    ├── types/survey.ts
+    ├── services/surveyService.ts
     ├── store/
-    │   ├── store.ts                 # Redux store configuration
-    │   ├── hooks.ts                 # Typed useAppDispatch & useAppSelector
-    │   ├── ReduxProvider.tsx        # Client Provider wrapper
-    │   └── surveySlice.ts           # createSlice + createAsyncThunk state management
+    │   ├── store.ts
+    │   ├── hooks.ts
+    │   ├── ReduxProvider.tsx
+    │   └── surveySlice.ts
     ├── components/
     │   ├── Navbar.tsx
-    │   └── StatCard.tsx
+    │   ├── StatCard.tsx
+    │   ├── SurveyStatusBadge.tsx
+    │   └── CreateSurveyForm.tsx
     └── app/
-        ├── page.tsx                 # Dashboard KPIs + Recent Surveys
-        ├── surveys/page.tsx         # Create & View Surveys
-        ├── quotas/page.tsx          # Demographic Quota Tracker
-        └── architecture/page.tsx    # Live Architecture Page
+        ├── page.tsx
+        ├── surveys/page.tsx
+        ├── quotas/page.tsx
+        └── architecture/page.tsx
 ```
 
 ---
@@ -54,19 +58,23 @@ flowchart LR
 learningBE/
 ├── package.json
 ├── tsconfig.json
+├── .env
 ├── .env.example
-├── sql/schema.sql                   # MySQL 8.0 tables (surveys, survey_quotas)
+├── sql/schema.sql
 └── src/
-    ├── types.ts                     # Survey & Quota TypeScript interfaces
-    ├── db.ts                        # MySQL pool + in-memory fallback
-    ├── data/sampleData.ts           # Initial market research survey data
-    ├── routes/surveyRoutes.ts       # /health, /dashboard, /surveys, /quotas
-    └── server.ts                    # Express server entry point
+    ├── types.ts
+    ├── db.ts
+    ├── helpers/surveyHelper.ts
+    ├── dao/surveyDao.ts
+    ├── services/surveyService.ts
+    ├── controllers/surveyController.ts
+    ├── routes/surveyRoutes.ts
+    └── server.ts
 ```
 
 ---
 
-## 4. Database ER Diagram (MySQL 8.0)
+## 4. Database ER Diagram (MySQL `testanjali`)
 
 ```mermaid
 erDiagram
@@ -92,23 +100,4 @@ erDiagram
         int target
         int completed
     }
-```
-
----
-
-## 5. How Data Flows (Example: Launching a New Survey)
-
-```mermaid
-sequenceDiagram
-    participant Page as Surveys Page (Next.js)
-    participant Slice as surveySlice (Redux Toolkit)
-    participant Service as surveyService (fetch)
-    participant Server as learningBE (Express)
-
-    Page->>Slice: dispatch(addNewSurvey(form))
-    Slice->>Service: surveyService.createSurvey(form)
-    Service->>Server: POST /api/surveys
-    Server-->>Service: 201 Created (Survey JSON)
-    Service-->>Slice: Survey
-    Slice-->>Page: Updates Redux state & UI immediately
 ```

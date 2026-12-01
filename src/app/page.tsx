@@ -10,7 +10,7 @@ import { loadSurveyData } from '@/store/surveySlice';
 
 export default function DashboardPage() {
   const dispatch = useAppDispatch();
-  const { dashboard, surveys } = useAppSelector((state) => state.survey);
+  const { dashboard, surveys, loading, error } = useAppSelector((state) => state.survey);
 
   useEffect(() => {
     dispatch(loadSurveyData());
@@ -37,6 +37,12 @@ export default function DashboardPage() {
             + Launch New Survey
           </Link>
         </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+            Could not load live data from backend: {error}
+          </div>
+        )}
 
         {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -68,26 +74,43 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {surveys.map((survey) => {
-                  const pct = Math.min(
-                    100,
-                    Math.round((survey.completedResponses / survey.targetResponses) * 100)
-                  );
-                  return (
-                    <tr key={survey.id} className="hover:bg-slate-50">
-                      <td className="py-3 font-mono text-xs font-semibold text-indigo-600">{survey.code}</td>
-                      <td className="py-3 font-medium text-slate-900">{survey.title}</td>
-                      <td className="py-3 text-slate-600">{survey.clientName}</td>
-                      <td className="py-3 text-slate-600">{survey.method}</td>
-                      <td className="py-3 text-slate-700">
-                        {survey.completedResponses} / {survey.targetResponses} ({pct}%)
-                      </td>
-                      <td className="py-3">
-                        <SurveyStatusBadge status={survey.status} />
-                      </td>
-                    </tr>
-                  );
-                })}
+                {loading && surveys.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-6 text-center text-slate-500">
+                      Loading live surveys from backend...
+                    </td>
+                  </tr>
+                ) : surveys.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-6 text-center text-slate-500">
+                      No surveys found in database. Launch a new survey to get started.
+                    </td>
+                  </tr>
+                ) : (
+                  surveys.map((survey) => {
+                    const pct =
+                      survey.targetResponses > 0
+                        ? Math.min(
+                            100,
+                            Math.round((survey.completedResponses / survey.targetResponses) * 100)
+                          )
+                        : 0;
+                    return (
+                      <tr key={survey.id} className="hover:bg-slate-50">
+                        <td className="py-3 font-mono text-xs font-semibold text-indigo-600">{survey.code}</td>
+                        <td className="py-3 font-medium text-slate-900">{survey.title}</td>
+                        <td className="py-3 text-slate-600">{survey.clientName}</td>
+                        <td className="py-3 text-slate-600">{survey.method}</td>
+                        <td className="py-3 text-slate-700">
+                          {survey.completedResponses} / {survey.targetResponses} ({pct}%)
+                        </td>
+                        <td className="py-3">
+                          <SurveyStatusBadge status={survey.status} />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>

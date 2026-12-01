@@ -62,7 +62,7 @@ export function Navbar() {
               : 'bg-amber-50 text-amber-700 border-amber-200'
             }`,
           },
-          isLiveBackend ? 'Backend Connected' : 'Sample Preview Mode',
+          isLiveBackend ? 'Backend Connected' : 'Backend Disconnected',
         )}
       </div>
     </header>
