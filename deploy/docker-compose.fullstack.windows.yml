@@ -1,0 +1,33 @@
+# Full-stack Windows Server 2022 Compose file
+# Assumes learningBE and -learningFe- are cloned side-by-side in the same parent folder.
+services:
+  backend:
+    build:
+      context: ../../learningBE
+      dockerfile: Dockerfile.windows
+    container_name: marketpulse-backend
+    ports:
+      - "${BACKEND_PORT:-4000}:4000"
+    env_file:
+      - ../../learningBE/.env
+    environment:
+      NODE_ENV: production
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: Dockerfile.windows
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+    container_name: marketpulse-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api}
+    depends_on:
+      - backend
+    restart: unless-stopped

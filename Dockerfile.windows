@@ -1,0 +1,44 @@
+# escape=`
+# Windows Server 2022 Dockerfile for -learningFe- (Next.js 15)
+
+# Stage 1: Build Next.js standalone app
+FROM mcr.microsoft.com/windows/servercore:ltsc2022 AS builder
+SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop';"]
+
+# Install Node.js 22 for Windows
+ARG NODE_VERSION=22.12.0
+ARG NEXT_PUBLIC_API_URL=/api
+
+RUN Invoke-WebRequest -Uri "https://nodejs.org/dist/v$env:NODE_VERSION/node-v$env:NODE_VERSION-win-x64.zip" -OutFile "C:\node.zip"; `
+    Expand-Archive -Path "C:\node.zip" -DestinationPath "C:\"; `
+    Rename-Item -Path "C:\node-v$env:NODE_VERSION-win-x64" -NewName "C:\nodejs"; `
+    Remove-Item "C:\node.zip" -Force
+
+ENV PATH="C:\nodejs;C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
+
+WORKDIR C:\app
+COPY package.json package-lock.json ./
+RUN npm ci; if ($LASTEXITCODE -ne 0) { exit 1 }
+
+COPY . .
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build; if ($LASTEXITCODE -ne 0) { exit 1 }
+
+# Stage 2: Production runtime
+FROM mcr.microsoft.com/windows/servercore:ltsc2022 AS runner
+SHELL ["powershell", "-Command", "$ErrorActionPreference = 'Stop';"]
+
+COPY --from=builder C:\nodejs C:\nodejs
+ENV PATH="C:\nodejs;C:\Windows\System32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0"
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+
+WORKDIR C:\app
+COPY --from=builder C:\app\.next\standalone C:\app\
+COPY --from=builder C:\app\.next\static C:\app\.next\static
+
+EXPOSE 3000
+CMD ["node", "server.js"]
