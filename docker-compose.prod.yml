@@ -1,0 +1,26 @@
+﻿services:
+  backend:
+    image: anjali1851/learning-be:latest
+    container_name: learning-be
+    ports:
+      - "4000:4000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+    restart: unless-stopped
+
+  frontend:
+    image: anjali1851/learning-fe:latest
+    container_name: learning-fe
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api}
+    depends_on:
+      - backend
+    restart: unless-stopped

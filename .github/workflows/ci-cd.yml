@@ -1,0 +1,179 @@
+name: learningFe CI/CD (Docker - Ubuntu & Windows)
+
+# Step 1: Trigger
+# Why: Runs automatically whenever you push code to the 'main' branch.
+on:
+  push:
+    branches:
+      - main
+
+env:
+  IMAGE_NAME: ${{ vars.DOCKER_USERNAME }}/learning-fe
+
+jobs:
+  # ==========================================================
+  # JOB 1: Lint & Verify Next.js Build (CI)
+  # Why: Checks for lint/build errors before building Docker images.
+  # ==========================================================
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Step 1.1: Download your code onto the GitHub runner
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Step 1.2: Install Node.js 22
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Step 1.3: Install dependencies cleanly from package-lock.json
+      - name: Install Dependencies
+        run: npm ci
+
+      # Step 1.4: Run Next.js linter
+      - name: Run Lint
+        run: npm run lint
+
+      # Step 1.5: Test Next.js production build
+      - name: Build Next.js App
+        run: npm run build
+
+  # ==========================================================
+  # JOB 2A: Build & Push Linux Docker Image (for Ubuntu)
+  # ==========================================================
+  build-linux-image:
+    runs-on: ubuntu-latest
+    needs: build # Why: Wait for Job 1 (build) to pass
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Why: Logs into Docker Hub so GitHub can upload your image
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # Why: Builds Dockerfile (Linux) and pushes it as ':linux-latest'
+      - name: Build and Push Linux Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
+          tags: ${{ env.IMAGE_NAME }}:linux-latest
+
+  # ==========================================================
+  # JOB 2B: Build & Push Windows Docker Image (for Windows Server)
+  # ==========================================================
+  build-windows-image:
+    runs-on: windows-2022 # Why: Windows containers must be built on a Windows runner
+    needs: build          # Why: Wait for Job 1 (build) to pass
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Docker Hub
+        shell: powershell
+        run: |
+          echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ vars.DOCKER_USERNAME }}" --password-stdin
+
+      # Why: Builds Dockerfile.windows and pushes it as ':windows-latest'
+      - name: Build Windows Image
+        shell: powershell
+        run: |
+          docker build -f Dockerfile.windows --build-arg NEXT_PUBLIC_API_URL="${{ vars.NEXT_PUBLIC_API_URL }}" -t ${{ env.IMAGE_NAME }}:windows-latest .
+
+      - name: Push Windows Image
+        shell: powershell
+        run: |
+          docker push ${{ env.IMAGE_NAME }}:windows-latest
+
+  # ==========================================================
+  # JOB 3A: Deploy to Ubuntu Server (Step-by-Step via SSH)
+  # ==========================================================
+  deploy-ubuntu:
+    runs-on: ubuntu-latest
+    needs: build-linux-image # Why: Wait until Linux image is pushed
+    steps:
+      # Step 1: Download the newest image onto the Ubuntu server
+      - name: Pull Latest Image on Ubuntu
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.UBUNTU_HOST }}
+          username: ${{ vars.UBUNTU_USERNAME }}
+          password: ${{ secrets.UBUNTU_PASSWORD }}
+          script: |
+            docker pull ${{ env.IMAGE_NAME }}:linux-latest
+
+      # Step 2: Stop the old running container ('|| true' prevents error on first deploy)
+      - name: Stop Old Container on Ubuntu
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.UBUNTU_HOST }}
+          username: ${{ vars.UBUNTU_USERNAME }}
+          password: ${{ secrets.UBUNTU_PASSWORD }}
+          script: |
+            docker stop learning-fe || true
+
+      # Step 3: Remove the old container so we can reuse the name 'learning-fe'
+      - name: Remove Old Container on Ubuntu
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.UBUNTU_HOST }}
+          username: ${{ vars.UBUNTU_USERNAME }}
+          password: ${{ secrets.UBUNTU_PASSWORD }}
+          script: |
+            docker rm learning-fe || true
+
+      # Step 4: Start the new frontend container on port 3000
+      - name: Start New Container on Ubuntu
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.UBUNTU_HOST }}
+          username: ${{ vars.UBUNTU_USERNAME }}
+          password: ${{ secrets.UBUNTU_PASSWORD }}
+          script: |
+            docker run -d --name learning-fe -p 3000:3000 --restart unless-stopped ${{ env.IMAGE_NAME }}:linux-latest
+
+  # ==========================================================
+  # JOB 3B: Deploy to Windows Server (Step-by-Step via SSH)
+  # ==========================================================
+  deploy-windows:
+    runs-on: ubuntu-latest
+    needs: build-windows-image # Why: Wait until Windows image is pushed
+    steps:
+      # Step 1: Download the newest image onto the Windows server
+      - name: Pull Latest Image on Windows
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.WINDOWS_HOST }}
+          username: ${{ vars.WINDOWS_USERNAME }}
+          password: ${{ secrets.WINDOWS_PASSWORD }}
+          script: |
+            docker pull ${{ env.IMAGE_NAME }}:windows-latest
+
+      # Step 2: Stop & remove the old container ('2>nul' prevents error on first deploy)
+      - name: Remove Old Container on Windows
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.WINDOWS_HOST }}
+          username: ${{ vars.WINDOWS_USERNAME }}
+          password: ${{ secrets.WINDOWS_PASSWORD }}
+          script: |
+            docker rm -f learning-fe 2>nul
+
+      # Step 3: Start the new frontend container on port 3000
+      - name: Start New Container on Windows
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ vars.WINDOWS_HOST }}
+          username: ${{ vars.WINDOWS_USERNAME }}
+          password: ${{ secrets.WINDOWS_PASSWORD }}
+          script: |
+            docker run -d --name learning-fe -p 3000:3000 --restart unless-stopped ${{ env.IMAGE_NAME }}:windows-latest
