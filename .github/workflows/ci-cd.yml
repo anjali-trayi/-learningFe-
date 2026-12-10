@@ -49,7 +49,7 @@ jobs:
       - name: Build Windows Image
         shell: powershell
         run: |
-          docker build -f Dockerfile.windows --build-arg NEXT_PUBLIC_API_URL="${{ vars.NEXT_PUBLIC_API_URL }}" -t ${{ env.IMAGE_NAME }}:windows-latest .
+          docker build -f Dockerfile.windows --build-arg NEXT_PUBLIC_API_URL="${{ vars.NEXT_PUBLIC_API_URL || '/api' }}" -t ${{ env.IMAGE_NAME }}:windows-latest .
 
       - name: Push Windows Image
         shell: powershell
