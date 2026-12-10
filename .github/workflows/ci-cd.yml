@@ -6,7 +6,8 @@ on:
       - main
 
 env:
-  IMAGE_NAME: ${{ vars.DOCKER_USERNAME }}/learning-fe
+  DOCKER_USER: ${{ vars.DOCKER_USERNAME || 'anjali1851' }}
+  IMAGE_NAME: ${{ vars.DOCKER_USERNAME || 'anjali1851' }}/learning-fe
   SERVER_DIR: C:\inetpub\wwwroot\anjaliproject\frontend
 
 jobs:
@@ -44,7 +45,7 @@ jobs:
         env:
           DOCKER_PASS: ${{ secrets.DOCKER_PASSWORD }}
         run: |
-          $env:DOCKER_PASS | docker login -u "${{ vars.DOCKER_USERNAME }}" --password-stdin
+          $env:DOCKER_PASS | docker login -u "${{ env.DOCKER_USER }}" --password-stdin
 
       - name: Build Windows Image
         shell: powershell
