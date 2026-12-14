@@ -1,9 +1,7 @@
 name: learningFe CI/CD (Docker - Windows Server)
 
 on:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
 
 env:
   DOCKER_USER: ${{ vars.DOCKER_USERNAME || 'anjali1851' }}
@@ -11,7 +9,7 @@ env:
   SERVER_DIR: C:\inetpub\wwwroot\anjaliproject\frontend
 
 jobs:
-  # JOB 1: Lint & Verify Next.js Build
+  # JOB 1: Type Check & Verify Next.js Build
   build:
     runs-on: ubuntu-latest
     steps:
